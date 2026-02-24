@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hand Lines Capture</title>
+
+<style>
+body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+}
+
+canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+</style>
+
+</head>
+<body>
+
+<video id="video" autoplay playsinline style="display:none"></video>
+<canvas id="canvas"></canvas>
+
+<script type="module">
+
+import {
+    HandLandmarker,
+    FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let lastX = null;
+let lastY = null;
+
+// Start webcam
+const stream = await navigator.mediaDevices.getUserMedia({
+    video: true
+});
+
+video.srcObject = stream;
+
+await video.play();
+
+// Load MediaPipe model
+const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+);
+
+const handLandmarker = await HandLandmarker.createFromOptions(
+    vision,
+    {
+        baseOptions: {
+            modelAssetPath:
+"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+        },
+        runningMode: "VIDEO",
+        numHands: 1
+    }
+);
+
+// Detect loop
+async function detect() {
+
+    const results =
+        handLandmarker.detectForVideo(
+            video,
+            performance.now()
+        );
+
+    if (results.landmarks.length > 0) {
+
+        const point = results.landmarks[0][8];
+
+        const x = point.x * canvas.width;
+        const y = point.y * canvas.height;
+
+        if (lastX != null) {
+
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(x, y);
+            ctx.strokeStyle = "lime";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+        }
+
+        lastX = x;
+        lastY = y;
+    }
+
+    requestAnimationFrame(detect);
+}
+
+detect();
+
+</script>
+
+</body>
+</html>
